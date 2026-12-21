@@ -438,6 +438,11 @@ public class AFPParser {
       }
 
       int lenOfGrossPayload = sfi.getSFLength() - sfi.getLengthOfStructuredFieldIntroducerIncludingExtension();
+      if (lenOfGrossPayload < 0) {
+        throw new AFPParserException("Invalid SF length: " + sfi.getSFLength()
+            + " is smaller than the structured field introducer length "
+            + sfi.getLengthOfStructuredFieldIntroducerIncludingExtension() + ".");
+      }
       int payloadStart = sfiStart + sfi.getLengthOfStructuredFieldIntroducerIncludingExtension();
 
       boolean mustDecode = isMustDecode(sf);
@@ -454,7 +459,15 @@ public class AFPParser {
           if (sfi.isFlagSet(SFFlag.isPadded)) {
             int lenOfPadding = buffer.get(payloadStart + lenOfGrossPayload - 1) & 0xFF;
             if (lenOfPadding == 0) {
+              if (lenOfGrossPayload < 3) {
+                throw new AFPParserException("Invalid padding length: gross payload of " + lenOfGrossPayload
+                    + " bytes is too short for a two-byte padding length field.");
+              }
               lenOfPadding = UtilBinaryDecoding.parseInt(buffer, payloadStart + lenOfGrossPayload - 3, 2);
+            }
+            if (lenOfPadding > lenOfGrossPayload) {
+              throw new AFPParserException("Invalid padding length: " + lenOfPadding
+                  + " exceeds gross payload length " + lenOfGrossPayload + ".");
             }
             lenOfSFData = lenOfGrossPayload - lenOfPadding;
             sf.setPadding(buffer.slice(payloadStart + lenOfSFData, lenOfPadding).asReadOnlyBuffer());
@@ -569,6 +582,11 @@ public class AFPParser {
         }
 
         var lenOfGrossPayload = sfi.getSFLength() - sfi.getLengthOfStructuredFieldIntroducerIncludingExtension();
+        if (lenOfGrossPayload < 0) {
+          throw new AFPParserException("Invalid SF length: " + sfi.getSFLength()
+              + " is smaller than the structured field introducer length "
+              + sfi.getLengthOfStructuredFieldIntroducerIncludingExtension() + ".");
+        }
 
         boolean mustDecode = isMustDecode(sf);
 
@@ -602,7 +620,15 @@ public class AFPParser {
               if (sfi.isFlagSet(SFFlag.isPadded)) {
                 int lenOfPadding = grossPayload[grossPayload.length - 1] & 0xFF;
                 if (lenOfPadding == 0) {
+                  if (lenOfGrossPayload < 3) {
+                    throw new AFPParserException("Invalid padding length: gross payload of " + lenOfGrossPayload
+                        + " bytes is too short for a two-byte padding length field.");
+                  }
                   lenOfPadding = UtilBinaryDecoding.parseInt(grossPayload, grossPayload.length - 3, 2);
+                }
+                if (lenOfPadding > lenOfGrossPayload) {
+                  throw new AFPParserException("Invalid padding length: " + lenOfPadding
+                      + " exceeds gross payload length " + lenOfGrossPayload + ".");
                 }
 
                 var lenOfSFData = lenOfGrossPayload - lenOfPadding;
